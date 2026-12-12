@@ -1,0 +1,56 @@
+{
+	"name": "sql_silver_drivers",
+	"properties": {
+		"linkedServiceName": {
+			"referenceName": "sql_formula1",
+			"type": "LinkedServiceReference"
+		},
+		"folder": {
+			"name": "Silver"
+		},
+		"annotations": [],
+		"type": "AzureSqlTable",
+		"schema": [
+			{
+				"name": "driverId",
+				"type": "varchar"
+			},
+			{
+				"name": "driverRef",
+				"type": "varchar"
+			},
+			{
+				"name": "number",
+				"type": "varchar"
+			},
+			{
+				"name": "code",
+				"type": "varchar"
+			},
+			{
+				"name": "forename",
+				"type": "varchar"
+			},
+			{
+				"name": "surname",
+				"type": "varchar"
+			},
+			{
+				"name": "dob",
+				"type": "varchar"
+			},
+			{
+				"name": "nationality",
+				"type": "varchar"
+			},
+			{
+				"name": "url",
+				"type": "varchar"
+			}
+		],
+		"typeProperties": {
+			"schema": "silver",
+			"table": "drivers"
+		}
+	}
+}

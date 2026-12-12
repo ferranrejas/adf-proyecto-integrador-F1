@@ -1,0 +1,94 @@
+{
+	"name": "df_silver_lap_times",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_lap_times",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_lap_times",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "seleccionar"
+				},
+				{
+					"name": "columnasDerivadas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          lap as string,",
+				"          position as string,",
+				"          time as string,",
+				"          milliseconds as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen select(mapColumn(",
+				"          race_id = raceId,",
+				"          driver_id = driverId,",
+				"          lap_number = lap,",
+				"          position,",
+				"          lap_time = time,",
+				"          milliseconds",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> seleccionar",
+				"seleccionar derive(race_id = toInteger(trim({race_id})),",
+				"          driver_id = toInteger(trim({driver_id})),",
+				"          lap_number = toShort(trim({lap_number})),",
+				"          position = toShort(trim({position})),",
+				"          lap_time = iif(regexMatch(trim({lap_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({lap_time})),",
+				"          milliseconds = toInteger(trim({milliseconds}))) ~> columnasDerivadas",
+				"columnasDerivadas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          lap_number as integer,",
+				"          position as integer,",
+				"          lap_time as string,",
+				"          milliseconds as integer",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_id,",
+				"          driver_id,",
+				"          lap_number,",
+				"          position,",
+				"          lap_time,",
+				"          milliseconds",
+				"     )) ~> destino"
+			]
+		}
+	}
+}

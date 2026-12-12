@@ -1,0 +1,144 @@
+{
+	"name": "df_silver_sprint_results",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_sprint_results",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_sprint_results",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "seleccionar"
+				},
+				{
+					"name": "columnasDerivadas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          resultId as string,",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          constructorId as string,",
+				"          number as string,",
+				"          grid as string,",
+				"          position as string,",
+				"          positionText as string,",
+				"          positionOrder as string,",
+				"          points as string,",
+				"          laps as string,",
+				"          time as string,",
+				"          milliseconds as string,",
+				"          fastestLap as string,",
+				"          fastestLapTime as string,",
+				"          statusId as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen select(mapColumn(",
+				"          sprint_result_id = resultId,",
+				"          race_id = raceId,",
+				"          driver_id = driverId,",
+				"          constructor_id = constructorId,",
+				"          number,",
+				"          grid,",
+				"          position,",
+				"          position_text = positionText,",
+				"          position_order = positionOrder,",
+				"          points,",
+				"          laps,",
+				"          sprint_time = time,",
+				"          milliseconds,",
+				"          fastest_lap = fastestLap,",
+				"          fastest_lap_time = fastestLapTime,",
+				"          status_id = statusId",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> seleccionar",
+				"seleccionar derive(sprint_result_id = toInteger(trim({sprint_result_id})),",
+				"          race_id = toInteger(trim({race_id})),",
+				"          driver_id = toInteger(trim({driver_id})),",
+				"          constructor_id = toInteger(trim({constructor_id})),",
+				"          number = toShort(trim({number})),",
+				"          grid = toShort(trim({grid})),",
+				"          position = toShort(trim({position})),",
+				"          position_text = replace(iif(regexMatch(trim({position_text}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({position_text})), '\"', ''),",
+				"          position_order = toShort(trim({position_order})),",
+				"          points = toDecimal(trim({points}), 8, 2),",
+				"          laps = toShort(trim({laps})),",
+				"          sprint_time = iif(regexMatch(trim({sprint_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({sprint_time})),",
+				"          milliseconds = toLong(trim({milliseconds})),",
+				"          fastest_lap = toShort(trim({fastest_lap})),",
+				"          fastest_lap_time = iif(regexMatch(trim({fastest_lap_time}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({fastest_lap_time})),",
+				"          status_id = toInteger(trim({status_id}))) ~> columnasDerivadas",
+				"columnasDerivadas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          sprint_result_id as integer,",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          constructor_id as integer,",
+				"          number as integer,",
+				"          grid as integer,",
+				"          position as integer,",
+				"          position_text as string,",
+				"          position_order as integer,",
+				"          points as decimal(8,2),",
+				"          laps as integer,",
+				"          sprint_time as string,",
+				"          milliseconds as long,",
+				"          fastest_lap as integer,",
+				"          fastest_lap_time as string,",
+				"          status_id as integer",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          sprint_result_id,",
+				"          race_id,",
+				"          driver_id,",
+				"          constructor_id,",
+				"          number,",
+				"          grid,",
+				"          position,",
+				"          position_text,",
+				"          position_order,",
+				"          points,",
+				"          laps,",
+				"          sprint_time,",
+				"          milliseconds,",
+				"          fastest_lap,",
+				"          fastest_lap_time,",
+				"          status_id",
+				"     )) ~> destino"
+			]
+		}
+	}
+}

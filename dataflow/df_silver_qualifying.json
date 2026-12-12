@@ -1,0 +1,109 @@
+{
+	"name": "df_silver_qualifying",
+	"properties": {
+		"folder": {
+			"name": "silver"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_bronze_qualifying",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_qualifying",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "seleccionar"
+				},
+				{
+					"name": "columnasDerivadas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          qualifyId as string,",
+				"          raceId as string,",
+				"          driverId as string,",
+				"          constructorId as string,",
+				"          number as string,",
+				"          position as string,",
+				"          q1 as string,",
+				"          q2 as string,",
+				"          q3 as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen select(mapColumn(",
+				"          qualify_id = qualifyId,",
+				"          race_id = raceId,",
+				"          driver_id = driverId,",
+				"          constructor_id = constructorId,",
+				"          car_number = number,",
+				"          position,",
+				"          q1,",
+				"          q2,",
+				"          q3",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> seleccionar",
+				"seleccionar derive(qualify_id = toInteger(trim({qualify_id})),",
+				"          race_id = toInteger(trim({race_id})),",
+				"          driver_id = toInteger(trim({driver_id})),",
+				"          constructor_id = toInteger(trim({constructor_id})),",
+				"          car_number = toShort(trim({car_number})),",
+				"          position = toShort(trim({position})),",
+				"          q1 = iif(regexMatch(trim({q1}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({q1})),",
+				"          q2 = iif(regexMatch(trim({q2}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({q2})),",
+				"          q3 = iif(regexMatch(trim({q3}), `(?i)^(\\\\N|NULL|N/A|NaN)?$`), toString(null()), trim({q3}))) ~> columnasDerivadas",
+				"columnasDerivadas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          qualify_id as integer,",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          constructor_id as integer,",
+				"          car_number as integer,",
+				"          position as integer,",
+				"          q1 as string,",
+				"          q2 as string,",
+				"          q3 as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          qualify_id,",
+				"          race_id,",
+				"          driver_id,",
+				"          constructor_id,",
+				"          car_number,",
+				"          position,",
+				"          q1,",
+				"          q2,",
+				"          q3",
+				"     )) ~> destino"
+			]
+		}
+	}
+}
