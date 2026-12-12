@@ -1,0 +1,104 @@
+{
+	"name": "df_gold_dim_driver",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_drivers",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_drive",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "seleccionar"
+				},
+				{
+					"name": "columnasDerivadas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          driverId as string,",
+				"          driverRef as string,",
+				"          number as string,",
+				"          code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          dob as string,",
+				"          nationality as string,",
+				"          url as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"origen select(mapColumn(",
+				"          driver_id = driverId,",
+				"          driver_ref = driverRef,",
+				"          permanent_number = number,",
+				"          driver_code = code,",
+				"          forename,",
+				"          surname,",
+				"          dob,",
+				"          nationality",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> seleccionar",
+				"seleccionar derive(full_name = concat(forename, ' ', surname),",
+				"          nationality = iifNull(nationality, 'Unknown'),",
+				"          driver_id = toInteger(driver_id),",
+				"          dob = toDate(dob, 'yyyy-MM-dd')) ~> columnasDerivadas",
+				"columnasDerivadas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          driver_sk as integer,",
+				"          driver_id as integer,",
+				"          driver_ref as string,",
+				"          permanent_number as integer,",
+				"          driver_code as string,",
+				"          forename as string,",
+				"          surname as string,",
+				"          full_name as string,",
+				"          dob as date,",
+				"          nationality as string",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          driver_sk = driver_id,",
+				"          driver_id,",
+				"          driver_ref,",
+				"          permanent_number,",
+				"          driver_code,",
+				"          forename,",
+				"          surname,",
+				"          full_name,",
+				"          dob,",
+				"          nationality",
+				"     )) ~> destino"
+			]
+		}
+	}
+}

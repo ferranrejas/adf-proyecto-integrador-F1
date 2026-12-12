@@ -1,0 +1,98 @@
+{
+	"name": "df_gold_dim_race",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_races",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_race",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "seleccionar"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          race_id as integer,",
+				"          year as short,",
+				"          round as short,",
+				"          circuit_id as integer,",
+				"          name as string,",
+				"          date as date,",
+				"          time as string,",
+				"          url as string,",
+				"          fp1_date as date,",
+				"          fp1_time as string,",
+				"          fp2_date as date,",
+				"          fp2_time as string,",
+				"          fp3_date as date,",
+				"          fp3_time as string,",
+				"          quali_date as date,",
+				"          quali_time as string,",
+				"          sprint_date as date,",
+				"          sprint_time as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT [race_id], [year], [round], [circuit_id], [name], [date], CONVERT(varchar(8), [time], 108) AS [time], [url], [fp1_date], CONVERT(varchar(8), [fp1_time], 108) AS [fp1_time], [fp2_date], CONVERT(varchar(8), [fp2_time], 108) AS [fp2_time], [fp3_date], CONVERT(varchar(8), [fp3_time], 108) AS [fp3_time], [quali_date], CONVERT(varchar(8), [quali_time], 108) AS [quali_time], [sprint_date], CONVERT(varchar(8), [sprint_time], 108) AS [sprint_time] FROM silver.races',",
+				"     format: 'query') ~> origen",
+				"origen select(mapColumn(",
+				"          race_id,",
+				"          season_year = year,",
+				"          round_number = round,",
+				"          race_name = name,",
+				"          race_date = date,",
+				"          race_time_utc = time",
+				"     ),",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true) ~> seleccionar",
+				"seleccionar sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          race_sk as integer,",
+				"          race_id as integer,",
+				"          season_year as integer,",
+				"          round_number as integer,",
+				"          race_name as string,",
+				"          race_date as date,",
+				"          race_time_utc as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_id,",
+				"          season_year,",
+				"          round_number,",
+				"          race_name,",
+				"          race_date,",
+				"          race_time_utc",
+				"     )) ~> destino"
+			]
+		}
+	}
+}

@@ -1,0 +1,178 @@
+{
+	"name": "df_gold_fact_qualifying",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_qualifying",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_silver_races",
+						"type": "DatasetReference"
+					},
+					"name": "origen2"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_drive",
+						"type": "DatasetReference"
+					},
+					"name": "origen3"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_constructor",
+						"type": "DatasetReference"
+					},
+					"name": "origen4"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_gold_fact_qualifying",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "buscar"
+				},
+				{
+					"name": "buscar2"
+				},
+				{
+					"name": "buscar3"
+				},
+				{
+					"name": "columnasDerivadas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          qualify_id as integer,",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          constructor_id as integer,",
+				"          car_number as integer,",
+				"          position as integer,",
+				"          q1 as string,",
+				"          q2 as string,",
+				"          q3 as string",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"source(output(",
+				"          k_race as integer,",
+				"          race_date as date,",
+				"          race_sk as integer,",
+				"          circuit_sk as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT r.race_id AS k_race, r.[date] AS race_date, d.race_sk, c.circuit_sk FROM silver.races r JOIN gold.dim_race d ON d.race_id = r.race_id JOIN gold.dim_circuit c ON c.circuit_id = r.circuit_id',",
+				"     format: 'query') ~> origen2",
+				"source(output(",
+				"          k_driver as integer,",
+				"          driver_sk as integer,",
+				"          dob as date",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT driver_id AS k_driver, driver_sk, dob FROM gold.dim_driver',",
+				"     format: 'query') ~> origen3",
+				"source(output(",
+				"          k_constructor as integer,",
+				"          constructor_sk as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT constructor_id AS k_constructor, constructor_sk FROM gold.dim_constructor',",
+				"     format: 'query') ~> origen4",
+				"origen, origen2 lookup(race_id == k_race,",
+				"     multiple: false,",
+				"     pickup: 'any',",
+				"     broadcast: 'auto')~> buscar",
+				"buscar, origen3 lookup(driver_id == k_driver,",
+				"     multiple: false,",
+				"     pickup: 'any',",
+				"     broadcast: 'auto')~> buscar2",
+				"buscar2, origen4 lookup(constructor_id == k_constructor,",
+				"     multiple: false,",
+				"     pickup: 'any',",
+				"     broadcast: 'auto')~> buscar3",
+				"buscar3 derive(date_sk = toInteger(toString(race_date, 'yyyyMMdd')),",
+				"          q1_ms = toInteger(toInteger(split({q1}, ':')[1]) * 60000 + round(toDouble(split({q1}, ':')[2]) * 1000)),",
+				"          q2_ms = toInteger(toInteger(split({q2}, ':')[1]) * 60000 + round(toDouble(split({q2}, ':')[2]) * 1000)),",
+				"          q3_ms = toInteger(toInteger(split({q3}, ':')[1]) * 60000 + round(toDouble(split({q3}, ':')[2]) * 1000)),",
+				"          best_qualifying_ms = least(toInteger(toInteger(split({q1}, ':')[1]) * 60000 + round(toDouble(split({q1}, ':')[2]) * 1000)), toInteger(toInteger(split({q2}, ':')[1]) * 60000 + round(toDouble(split({q2}, ':')[2]) * 1000)), toInteger(toInteger(split({q3}, ':')[1]) * 60000 + round(toDouble(split({q3}, ':')[2]) * 1000))),",
+				"          reached_q2 = iif(isNull(q2), 0, 1),",
+				"          reached_q3 = iif(isNull(q3), 0, 1),",
+				"          is_pole_position = iif({position} == 1, 1, 0)) ~> columnasDerivadas",
+				"columnasDerivadas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          qualifying_sk as long,",
+				"          qualify_id as integer,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          car_number as integer,",
+				"          qualifying_position as integer,",
+				"          q1_ms as integer,",
+				"          q2_ms as integer,",
+				"          q3_ms as integer,",
+				"          best_qualifying_ms as integer,",
+				"          reached_q2 as integer,",
+				"          reached_q3 as integer,",
+				"          is_pole_position as integer,",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          qualify_id,",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          car_number,",
+				"          qualifying_position = position,",
+				"          q1_ms,",
+				"          q2_ms,",
+				"          q3_ms,",
+				"          best_qualifying_ms,",
+				"          reached_q2,",
+				"          reached_q3,",
+				"          is_pole_position",
+				"     )) ~> destino"
+			]
+		}
+	}
+}

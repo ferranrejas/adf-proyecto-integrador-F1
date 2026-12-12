@@ -1,0 +1,160 @@
+{
+	"name": "df_gold_fact_lap_times",
+	"properties": {
+		"folder": {
+			"name": "gold"
+		},
+		"type": "MappingDataFlow",
+		"typeProperties": {
+			"sources": [
+				{
+					"dataset": {
+						"referenceName": "sql_silver_lap_times",
+						"type": "DatasetReference"
+					},
+					"name": "origen"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_silver_races",
+						"type": "DatasetReference"
+					},
+					"name": "origen2"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_silver_results",
+						"type": "DatasetReference"
+					},
+					"name": "origen3"
+				},
+				{
+					"dataset": {
+						"referenceName": "sql_gold_dim_drive",
+						"type": "DatasetReference"
+					},
+					"name": "origen4"
+				}
+			],
+			"sinks": [
+				{
+					"dataset": {
+						"referenceName": "sql_gold_fact_lap_times",
+						"type": "DatasetReference"
+					},
+					"name": "destino"
+				}
+			],
+			"transformations": [
+				{
+					"name": "buscar"
+				},
+				{
+					"name": "buscar2"
+				},
+				{
+					"name": "buscar3"
+				},
+				{
+					"name": "columnasDerivadas"
+				}
+			],
+			"scriptLines": [
+				"source(output(",
+				"          race_id as integer,",
+				"          driver_id as integer,",
+				"          lap_number as integer,",
+				"          position as integer,",
+				"          lap_time as string,",
+				"          milliseconds as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     format: 'table') ~> origen",
+				"source(output(",
+				"          k_race as integer,",
+				"          race_date as date,",
+				"          race_sk as integer,",
+				"          circuit_sk as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT r.race_id AS k_race, r.[date] AS race_date, d.race_sk, c.circuit_sk FROM silver.races r JOIN gold.dim_race d ON d.race_id = r.race_id JOIN gold.dim_circuit c ON c.circuit_id = r.circuit_id',",
+				"     format: 'query') ~> origen2",
+				"source(output(",
+				"          k_driver as integer,",
+				"          driver_sk as integer,",
+				"          dob as date",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT driver_id AS k_driver, driver_sk, dob FROM gold.dim_driver',",
+				"     format: 'query') ~> origen3",
+				"source(output(",
+				"          k_race2 as integer,",
+				"          k_driver2 as integer,",
+				"          constructor_sk as integer",
+				"     ),",
+				"     allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     isolationLevel: 'READ_UNCOMMITTED',",
+				"     query: 'SELECT r.race_id AS k_race2, r.driver_id AS k_driver2, MIN(c.constructor_sk) AS constructor_sk FROM silver.results r JOIN gold.dim_constructor c ON c.constructor_id = r.constructor_id GROUP BY r.race_id, r.driver_id',",
+				"     format: 'query') ~> origen4",
+				"origen, origen2 lookup(race_id == k_race,",
+				"     multiple: false,",
+				"     pickup: 'any',",
+				"     broadcast: 'auto')~> buscar",
+				"buscar, origen3 lookup(driver_id == k_driver,",
+				"     multiple: false,",
+				"     pickup: 'any',",
+				"     broadcast: 'auto')~> buscar2",
+				"buscar2, origen4 lookup(race_id == k_race2",
+				"     && driver_id == k_driver2,",
+				"     multiple: false,",
+				"     pickup: 'any',",
+				"     broadcast: 'auto')~> buscar3",
+				"buscar3 derive(date_sk = toInteger(toString(race_date, 'yyyyMMdd')),",
+				"          constructor_sk = iifNull(constructor_sk, -1),",
+				"          lap_time_sec = toDecimal(milliseconds / 1000.0, 8, 3)) ~> columnasDerivadas",
+				"columnasDerivadas sink(allowSchemaDrift: true,",
+				"     validateSchema: false,",
+				"     input(",
+				"          lap_time_sk as long,",
+				"          race_sk as integer,",
+				"          date_sk as integer,",
+				"          driver_sk as integer,",
+				"          constructor_sk as integer,",
+				"          circuit_sk as integer,",
+				"          lap_number as integer,",
+				"          lap_position as integer,",
+				"          lap_time_ms as integer,",
+				"          lap_time_sec as decimal(8,3),",
+				"          {_loaded_at} as timestamp",
+				"     ),",
+				"     deletable:false,",
+				"     insertable:true,",
+				"     updateable:false,",
+				"     upsertable:false,",
+				"     truncate:true,",
+				"     format: 'table',",
+				"     skipDuplicateMapInputs: true,",
+				"     skipDuplicateMapOutputs: true,",
+				"     errorHandlingOption: 'stopOnFirstError',",
+				"     mapColumn(",
+				"          race_sk,",
+				"          date_sk,",
+				"          driver_sk,",
+				"          constructor_sk,",
+				"          circuit_sk,",
+				"          lap_number,",
+				"          lap_position = position,",
+				"          lap_time_ms = milliseconds,",
+				"          lap_time_sec",
+				"     )) ~> destino"
+			]
+		}
+	}
+}
