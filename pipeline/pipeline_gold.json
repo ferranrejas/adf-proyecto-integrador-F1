@@ -104,6 +104,8 @@
 			{
 				"name": "Data flow4",
 				"type": "ExecuteDataFlow",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "Data flow3",
@@ -135,6 +137,8 @@
 			{
 				"name": "Data flow5",
 				"type": "ExecuteDataFlow",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "Data flow4",
@@ -166,6 +170,8 @@
 			{
 				"name": "Data flow6",
 				"type": "ExecuteDataFlow",
+				"state": "Inactive",
+				"onInactiveMarkAs": "Succeeded",
 				"dependsOn": [
 					{
 						"activity": "Data flow5",
